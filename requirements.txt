@@ -1,0 +1,23 @@
+# Install PyTorch first (CPU build, smaller download):
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+# For an NVIDIA GPU, use the CUDA build from https://pytorch.org instead.
+# Then:  pip install -r requirements.txt
+#        python -m spacy download en_core_web_sm
+
+torch>=2.14
+transformers>=5.20
+sentence-transformers>=6.3
+spacy>=3.8
+vaderSentiment>=3.3
+datasets>=5.2
+scikit-learn>=1.7
+pandas>=2.3
+numpy
+feedparser>=6.0
+yfinance>=1.8
+requests>=2.34
+python-dotenv>=1.2
+PyYAML>=6.0
+streamlit>=1.65
+plotly>=7.1
+pytest>=9.2

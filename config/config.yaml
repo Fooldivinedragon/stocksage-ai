@@ -1,0 +1,86 @@
+# StockSage AI configuration
+
+database:
+  path: data/stocksage.db
+
+news:
+  # Google News RSS search, India edition
+  rss_url: "https://news.google.com/rss/search?q={query}&hl=en-IN&gl=IN&ceid=IN:en"
+  max_per_query: 100
+  # Headlines that are price pages, not news (found in the proof-of-concept tests)
+  noise_patterns:
+    - "share price\\s*$"
+    - "stock price\\s*&\\s*chart"
+    - "live nse"
+    - "live bse"
+    - "stock analysis\\s*$"
+    - "outlook for the week\\s*$"
+    - "^stocks to watch"
+    - "^share market (today|live)"
+    - "prediction for tomorrow"
+    - "share price today"
+    - "stock price, news, quote"
+  min_title_words: 5
+
+prices:
+  period: 1y        # how much history to download
+  interval: 1d
+
+market:
+  timezone_offset_hours: 5.5   # IST (India has no daylight saving)
+  close_time: "15:30"          # news after this counts for the next trading day
+
+models:
+  sentiment: ProsusAI/finbert
+  embeddings: sentence-transformers/all-MiniLM-L6-v2
+  spacy: en_core_web_sm
+
+dedup:
+  similarity_threshold: 0.85   # from POC: true duplicates ~0.9, different stories up to ~0.8
+  window_days: 3               # only compare with articles from the previous few days
+
+ner:
+  keep_labels: [ORG, PERSON, MONEY, PERCENT, DATE, GPE, PRODUCT]
+
+companies:
+  - id: RELIANCE
+    name: Reliance Industries
+    ticker: RELIANCE.NS
+    exchange: NSE
+    aliases: [reliance industries, reliance, ril]
+    queries: ["Reliance Industries share", "Reliance Industries results", "RIL stock"]
+
+  - id: TMPV
+    name: Tata Motors
+    ticker: TMPV.NS            # Tata Motors Passenger Vehicles (post-demerger ticker)
+    exchange: NSE
+    aliases: [tata motors, tata motors pv, tmpv, tamo, jlr, jaguar land rover]
+    queries: ["Tata Motors share", "Tata Motors PV results", "Tata Motors stock"]
+
+  - id: INFY
+    name: Infosys
+    ticker: INFY.NS
+    exchange: NSE
+    aliases: [infosys, infy]
+    queries: ["Infosys share", "Infosys results", "Infosys stock"]
+
+  - id: HDFCBANK
+    name: HDFC Bank
+    ticker: HDFCBANK.NS
+    exchange: NSE
+    aliases: [hdfc bank]
+    queries: ["HDFC Bank share", "HDFC Bank results", "HDFC Bank stock"]
+
+  - id: ICICIBANK
+    name: ICICI Bank
+    ticker: ICICIBANK.NS
+    exchange: NSE
+    aliases: [icici bank, icici]
+    queries: ["ICICI Bank share", "ICICI Bank results", "ICICI Bank stock"]
+
+  - id: TCS
+    name: TCS
+    ticker: TCS.NS
+    exchange: NSE
+    aliases: [tcs, tata consultancy services, tata consultancy]
+    queries: ["TCS share", "TCS results", "Tata Consultancy Services stock"]
