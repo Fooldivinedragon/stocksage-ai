@@ -30,7 +30,7 @@ def fetch_google_news(query: str, company_id: str, limit: int | None = None) -> 
     return rows
 
 
-def collect_live_news(companies: list[dict] | None = None, pause: float = 1.0) -> list[dict]:
+def collect_live_news(companies: list[dict] | None = None, pause: float = 1.0, log=print) -> list[dict]:
     """Run every search query in config.yaml for every company."""
     companies = companies or load_config()["companies"]
     rows = []
@@ -38,11 +38,13 @@ def collect_live_news(companies: list[dict] | None = None, pause: float = 1.0) -
         n_before = len(rows)
         for q in c["queries"]:
             try:
-                rows.extend(fetch_google_news(q, c["id"]))
+                got = fetch_google_news(q, c["id"])
+                rows.extend(got)
+                log(f"  GET rss q=\"{q}\" -> {len(got)} items")
             except Exception as ex:  # noqa: BLE001 - one failed query shouldn't stop the run
-                print(f"  ! query failed '{q}': {ex}")
+                log(f"  ! query failed '{q}': {ex}")
             time.sleep(pause)  # be polite to the RSS server
-        print(f"  {c['name']:22s} {len(rows) - n_before:4d} raw headlines")
+        log(f"  {c['name']}: {len(rows) - n_before} raw headlines")
     return rows
 
 

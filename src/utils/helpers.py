@@ -32,6 +32,14 @@ def sha1(text: str, length: int = 16) -> str:
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:length]
 
 
+def strip_company(title: str, aliases: list[str]) -> str:
+    """Remove company names from a headline, so similarity reflects the story, not the shared name."""
+    out = title
+    for a in sorted(aliases, key=len, reverse=True):
+        out = re.sub(rf"(?i)\b{re.escape(a)}(?:'s)?\b", " ", out)
+    return re.sub(r"\s+", " ", out).strip() or title
+
+
 def extract_numbers(text: str) -> set[str]:
     """Numbers in a headline, without thousands separators: 'Rs 5,531 cr, up 2.5%' -> {'5531', '2.5'}.
     Skips numbers glued to letters (Q2, FY27) and years (2026), which say little about the story."""

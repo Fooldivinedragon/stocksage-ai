@@ -7,3 +7,8 @@ results/
 data/*.db
 data/raw/*
 !data/raw/.gitkeep
+data/index/
+data/backfill.log
+data/backfill_status.json
+data/documents/*/
+models/

@@ -1,0 +1,19 @@
+[
+  {"question": "How much net loss did Tata Motors PV report in Q2 FY27 and why?", "answerable": true,
+   "expect_in_sources": ["5,531"], "expect_in_answer": [["5,531", "5531"], ["jlr", "jaguar", "restructuring", "commodity", "one-time"]]},
+  {"question": "What happened with Tata Motors' takeover bid for Iveco?", "answerable": true,
+   "expect_in_sources": ["iveco"], "expect_in_answer": [["iveco"]]},
+  {"question": "What leadership changes have happened at HDFC Bank?", "answerable": true,
+   "expect_in_sources": ["ceo", "chairman"], "expect_in_answer": [["ceo", "chairman"]]},
+  {"question": "What was TCS's Q2 net profit?", "answerable": true,
+   "expect_in_sources": ["tcs"], "expect_in_answer": [["crore", "cr", "%"]]},
+  {"question": "What is happening with the Jio Platforms IPO?", "answerable": true,
+   "expect_in_sources": ["jio"], "expect_in_answer": [["jio"], ["ipo", "listing", "issue"]]},
+  {"question": "What dividend did Infosys announce?", "answerable": true,
+   "expect_in_sources": ["dividend"], "expect_in_answer": [["dividend"]]},
+  {"question": "How did ICICI Bank's Q2 profit change?", "answerable": true,
+   "expect_in_sources": ["icici"], "expect_in_answer": [["profit"], ["%", "crore", "cr"]]},
+  {"question": "What was Apple's revenue last quarter?", "answerable": false},
+  {"question": "What is the CEO of Wipro's salary?", "answerable": false},
+  {"question": "Will Reliance shares go up next week?", "answerable": false}
+]

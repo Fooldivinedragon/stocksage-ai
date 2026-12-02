@@ -1,0 +1,25 @@
+[server]
+# Don't ask for an email address on first run (it blocks startup in the terminal)
+showEmailPrompt = false
+
+[browser]
+# Don't send usage statistics to Streamlit
+gatherUsageStats = false
+
+[client]
+# Hide Streamlit's deploy button and menu
+toolbarMode = "minimal"
+
+[theme]
+base = "dark"
+primaryColor = "#d9a441"
+backgroundColor = "#0a0a0a"
+secondaryBackgroundColor = "#141414"
+textColor = "#e4e4e4"
+borderColor = "#232323"
+baseRadius = "2px"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#0e0e0e"
+secondaryBackgroundColor = "#161616"

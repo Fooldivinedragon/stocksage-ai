@@ -20,11 +20,20 @@ news:
     - "prediction for tomorrow"
     - "share price today"
     - "stock price, news, quote"
+    - "prediction for (monday|tuesday|wednesday|thursday|friday|today)"
+    - "share price (target|prediction) (today|tomorrow)"
   min_title_words: 5
 
+backfill:
+  months: 36                   # how far back to collect headlines
+  pause_seconds: 2.0           # wait between Google News requests
+  backoff_after_empty: 5       # this many empty results in a row -> probably rate limited
+  backoff_seconds: 90
+
 prices:
-  period: 1y        # how much history to download
+  period: 5y        # how much history to download
   interval: 1d
+  benchmark: "^NSEI"   # NIFTY 50, used for abnormal returns
 
 market:
   timezone_offset_hours: 5.5   # IST (India has no daylight saving)

@@ -20,13 +20,21 @@ def clean_title(title: str, source: str = "") -> str:
     return title.strip()
 
 
-def is_noise(title: str) -> bool:
-    """True for price pages and other headlines that aren't real news."""
+def noise_reason(title: str) -> str | None:
+    """Why a headline counts as noise (price page etc.), or None if it is real news."""
     cfg = load_config()["news"]
     t = title.lower().strip()
     if len(t.split()) < cfg["min_title_words"]:
-        return True
-    return any(re.search(p, t) for p in cfg["noise_patterns"])
+        return f"fewer than {cfg['min_title_words']} words"
+    for p in cfg["noise_patterns"]:
+        if re.search(p, t):
+            return f"matches pattern '{p}'"
+    return None
+
+
+def is_noise(title: str) -> bool:
+    """True for price pages and other headlines that aren't real news."""
+    return noise_reason(title) is not None
 
 
 # ---------------------------------------------------------------- timestamps
@@ -65,14 +73,21 @@ def market_date(published_utc: datetime | None) -> str | None:
 
 
 # ---------------------------------------------------------------- company detection
-def detect_companies(text: str, companies: list[dict]) -> list[str]:
-    """Company ids whose aliases appear in the text (whole-word match)."""
+def matched_aliases(text: str, companies: list[dict]) -> dict[str, str]:
+    """company_id -> the alias that matched in the text (whole-word match)."""
     t = text.lower()
-    found = []
+    found = {}
     for c in companies:
-        if any(re.search(rf"\b{re.escape(a.lower())}\b", t) for a in c["aliases"]):
-            found.append(c["id"])
+        for a in c["aliases"]:
+            if re.search(rf"\b{re.escape(a.lower())}\b", t):
+                found[c["id"]] = a
+                break
     return found
+
+
+def detect_companies(text: str, companies: list[dict]) -> list[str]:
+    """Company ids whose aliases appear in the text."""
+    return list(matched_aliases(text, companies))
 
 
 # ---------------------------------------------------------------- main step

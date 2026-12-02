@@ -20,4 +20,8 @@ python-dotenv>=1.2
 PyYAML>=6.0
 streamlit>=1.65
 plotly>=7.1
+faiss-cpu>=1.16
+pypdf>=7.1
+scipy
+joblib
 pytest>=9.2

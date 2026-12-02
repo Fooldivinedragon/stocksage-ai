@@ -1,0 +1,212 @@
+{
+  "trained_at": "2026-11-17T04:59:27+00:00",
+  "trained_on": "silver",
+  "evaluated_on": "LLM silver (held-out 20%) - no human labels yet",
+  "n_train": 640,
+  "n_test": 160,
+  "model": {
+    "accuracy": 0.75,
+    "macro_f1": 0.5814575402810697,
+    "per_class": {
+      "acquisition": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 2.0
+      },
+      "analyst_rating": {
+        "precision": 0.8,
+        "recall": 0.631578947368421,
+        "f1-score": 0.7058823529411765,
+        "support": 19.0
+      },
+      "earnings": {
+        "precision": 0.9019607843137255,
+        "recall": 0.9019607843137255,
+        "f1-score": 0.9019607843137255,
+        "support": 51.0
+      },
+      "expansion": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 2.0
+      },
+      "investment": {
+        "precision": 0.25,
+        "recall": 0.5,
+        "f1-score": 0.3333333333333333,
+        "support": 2.0
+      },
+      "management": {
+        "precision": 0.7142857142857143,
+        "recall": 0.7142857142857143,
+        "f1-score": 0.7142857142857143,
+        "support": 7.0
+      },
+      "other": {
+        "precision": 0.3125,
+        "recall": 0.4166666666666667,
+        "f1-score": 0.35714285714285715,
+        "support": 12.0
+      },
+      "regulation": {
+        "precision": 0.25,
+        "recall": 1.0,
+        "f1-score": 0.4,
+        "support": 1.0
+      },
+      "stock_movement": {
+        "precision": 0.9056603773584906,
+        "recall": 0.75,
+        "f1-score": 0.8205128205128205,
+        "support": 64.0
+      },
+      "accuracy": 0.75,
+      "macro avg": {
+        "precision": 0.5704896528842145,
+        "recall": 0.6571657902927254,
+        "f1-score": 0.5814575402810697,
+        "support": 160.0
+      },
+      "weighted avg": {
+        "precision": 0.8166391509433962,
+        "recall": 0.75,
+        "f1-score": 0.7767310385692738,
+        "support": 160.0
+      }
+    }
+  },
+  "baseline_zero_shot": {
+    "accuracy": 0.58125,
+    "macro_f1": 0.3543174435295007
+  },
+  "confusion": {
+    "labels": [
+      "acquisition",
+      "analyst_rating",
+      "earnings",
+      "expansion",
+      "investment",
+      "management",
+      "other",
+      "regulation",
+      "stock_movement"
+    ],
+    "matrix": [
+      [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        12,
+        2,
+        1,
+        1,
+        0,
+        1,
+        0,
+        2
+      ],
+      [
+        0,
+        0,
+        46,
+        2,
+        0,
+        0,
+        1,
+        0,
+        2
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        5,
+        0,
+        1,
+        1
+      ],
+      [
+        0,
+        1,
+        2,
+        2,
+        1,
+        0,
+        5,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        2,
+        1,
+        3,
+        1,
+        2,
+        7,
+        0,
+        48
+      ]
+    ]
+  },
+  "class_counts_train": {
+    "stock_movement": 268,
+    "earnings": 181,
+    "analyst_rating": 77,
+    "other": 43,
+    "acquisition": 17,
+    "expansion": 15,
+    "investment": 14,
+    "regulation": 10,
+    "management": 7,
+    "product": 4,
+    "litigation": 3,
+    "fraud": 1
+  }
+}

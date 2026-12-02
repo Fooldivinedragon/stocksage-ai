@@ -1,73 +1,82 @@
 # StockSage AI
 
-An explainable financial news intelligence system: transformer-based NLP on Indian
-financial news, linked to stock-market data.
+An explainable financial news intelligence system: transformer-based NLP on Indian financial
+news, narrative and novelty detection, a cited RAG chatbot, and event-driven market impact analysis.
 
-**Current stage: MVP.** News collection → cleaning → deduplication → FinBERT sentiment →
-entity extraction → SQLite → Streamlit dashboard with price charts.
+> Sentiment describes the tone of news. Nothing here is a price forecast or investment advice.
 
-> Sentiment describes the tone of news. It is not a stock-price prediction or investment advice.
-
-## Quick start (Windows PowerShell)
+## Quick start (Windows PowerShell, from this folder)
 
 ```powershell
-cd stocksage-ai
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 .venv\Scripts\python.exe -m spacy download en_core_web_sm
+copy .env.example .env        # then paste a free Groq or Gemini key into .env
 
-# 1. collect news + prices and run the NLP pipeline (about 2 minutes)
-.venv\Scripts\python.exe -m src.pipeline
-
-# 2. open the dashboard
-.venv\Scripts\streamlit.exe run app/main.py
-
-# 3. run the tests
-.venv\Scripts\python.exe -m pytest tests -q
+.venv\Scripts\python.exe -m src.data.backfill     # 3 years of headlines + full processing (~40 min)
+.venv\Scripts\streamlit.exe run app/main.py       # dashboard
+.venv\Scripts\python.exe -m pytest tests -q       # tests
 ```
 
-Run the pipeline again any time to add new articles. Existing results are kept.
-To add a dataset (e.g. from Kaggle): `python -m src.pipeline --csv data\raw\news.csv`
-(it guesses the title/date/source columns and detects companies from the headline).
+Daily refresh: `python -m src.pipeline`, or the **Run pipeline** button in the dashboard's Pipeline view.
 
-## What the pipeline does
+## Data
 
-| Step | Module | Notes |
+| Data | Source | Notes |
 |---|---|---|
-| Collect news | `src/data/collect_news.py` | Google News RSS (3 queries per company), or a CSV dataset |
-| Clean | `src/data/preprocess.py` | strips " - Source", flags price pages as noise, parses timestamps to UTC |
-| Market date | `src/data/preprocess.py` | news after 15:30 IST or at weekends counts for the next trading day |
-| Exact duplicates | `src/data/preprocess.py` | same company + same normalised title |
-| Near-duplicates | `src/data/preprocess.py`, `src/nlp/embeddings.py` | MiniLM cosine ≥ 0.85 within 3 days, unless the headlines' numbers conflict |
-| Sentiment | `src/nlp/sentiment.py` | FinBERT; stores all 3 probabilities |
-| Entities | `src/nlp/ner.py` | spaCy entities + alias list → canonical company id |
-| Prices | `src/data/collect_prices.py` | yfinance, 1 year daily, with retries |
-| Storage | `src/database/` | SQLite at `data/stocksage.db` |
+| Headlines (live) | Google News RSS, 3 queries per company | `src/data/collect_news.py` |
+| Headlines (history) | Google News with `after:/before:` month by month, 36 months | `src/data/backfill.py`, resumable, progress in `backfill_log` |
+| Prices | yfinance, 5 years daily + NIFTY 50 (`^NSEI`) as the market benchmark | `src/data/collect_prices.py` |
+| Company documents | PDFs you add to `data/documents/<COMPANY_ID>/` (results press releases, annual reports) | used by the chatbot |
+| Event labels (gold) | the team, in the dashboard's Label view | AI suggestions shown, humans decide |
+| Extra datasets | any news CSV, e.g. from Kaggle: `python -m src.pipeline --csv data\raw\file.csv` | columns are guessed |
+| Evaluation | Financial PhraseBank (sentiment), `poc_test.py` | |
 
-All settings (companies, tickers, aliases, queries, thresholds, noise patterns) are in
-`config/config.yaml`.
+## Pipeline (11 stages, `src/pipeline.py`)
 
-## Dashboard
+| Stage | Module | Method |
+|---|---|---|
+| collect | `src/data/collect_news.py` | Google News RSS |
+| clean | `src/data/preprocess.py` | strip sources, flag price pages, IST market-day alignment, exact-duplicate hash |
+| deduplicate | `src/data/preprocess.py` | MiniLM cosine ≥ 0.85 within 3 days, unless the headlines' numbers conflict |
+| sentiment | `src/nlp/sentiment.py` | FinBERT (ProsusAI/finbert), all 3 probabilities stored |
+| entities | `src/nlp/ner.py` | spaCy + alias list → canonical company id |
+| events | `src/nlp/event_classifier.py` | 12 event types; zero-shot prototype baseline → logistic regression on MiniLM embeddings trained on LLM silver labels, then human gold labels |
+| novelty | `src/nlp/novelty.py` | 1 − max similarity with earlier same-company news (30 days, company names removed): new / update / repeat |
+| narratives | `src/nlp/clustering.py`, `src/nlp/summarizer.py` | agglomerative clustering on cosine distance + time penalty, class-based TF-IDF keywords, LLM title + summary with number check |
+| prices | `src/data/collect_prices.py` | yfinance with retries |
+| index | `src/rag/ingestion.py` | FAISS over headlines + PDF chunks (220 words, 40 overlap) |
+| impact | `src/analysis/event_study.py` | market-model abnormal returns, CAR windows, t-tests, correlation, OLS, next-day direction vs baselines (chronological split) |
 
-- **Overview:** sentiment distribution, weekly sentiment, price chart with news days coloured by sentiment
-- **News feed:** every headline with FinBERT's three probabilities (why it chose the label), entities and source link
-- **Compare companies:** average net sentiment and price change across companies
+Every run is logged in `pipeline_runs` and visible in the dashboard.
 
-## Known limitations (MVP)
+## Dashboard views
 
-- Google News RSS gives headlines only (no article body) and up to ~100 items per query.
-- FinBERT misreads some price-movement headlines ("rallies 3%" → negative). Proof-of-concept accuracy: 92.7% on Financial PhraseBank, ~88% on live headlines.
-- Alias matching: "reliance" can also match Reliance Power / Reliance Infra.
-- Exchange holidays aren't handled in market-date alignment yet.
-- Tata Motors uses the post-demerger ticker `TMPV.NS` (passenger vehicles).
+Overview · News (sentiment, event, novelty per headline) · Narratives (timeline + summaries) ·
+Impact (event study, prediction vs baselines) · Ask (RAG chatbot with citations and optional
+sentence-level faithfulness check) · Compare · Label (gold labels, inter-annotator kappa) ·
+Pipeline (run, backfill, retrain, live log) · Data (inventory + per-article processing trace)
 
-## Proof-of-concept tests
+## Evaluation outputs
 
-`poc_test.py` (tests 1–5) and `test6_rag.py` (RAG chatbot, needs a free Groq/Gemini key in `.env`)
-were run before the MVP to check the models are good enough. Results are in `results/`.
+- `reports/evaluation/event_classifier.json`: macro-F1, per-class report, confusion matrix, zero-shot baseline
+- `reports/evaluation/market_impact.json`: event study, CAR by event type, correlations, prediction vs baselines
+- `results/`: proof-of-concept tests (FinBERT 92.7% vs VADER 55.3% on Financial PhraseBank)
 
-## Next phases
+## Team workflow
 
-Event classification → narrative clustering → novelty detection → summarisation → RAG chatbot →
-market impact analysis → evaluation.
+1. Everyone labels in the **Label** view under their own name (same headlines first → agreement/kappa).
+2. After ~150+ human labels: **Pipeline → Retrain event classifier**. It then trains on human labels and
+   reports macro-F1 on a held-out 25%.
+3. Add company PDFs to `data/documents/<ID>/` and re-run the pipeline to include them in the chatbot.
+
+## Known limitations
+
+- Headlines only for news (no article bodies); full text comes from company PDFs you add.
+- Google News rate-limits heavy use; the backfill pauses and can retry empty months.
+- Event classifier is trained on LLM silver labels until the team's gold labels exist.
+- Alias matching: "reliance" can also match Reliance Power / Infra. Exchange holidays are handled by
+  moving to the next trading day in the price data.
+- Market impact: news-day returns are largely same-day reactions; headlines that only describe a price
+  move are excluded to avoid circularity.

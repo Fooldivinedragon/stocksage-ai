@@ -1,4 +1,4 @@
-"""StockSage AI - MVP dashboard.
+"""StockSage dashboard.
 
 Run from the project root:
     .venv\\Scripts\\streamlit.exe run app/main.py
@@ -15,168 +15,103 @@ if str(ROOT) not in sys.path:
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from app.components import charts  # noqa: E402
+from app.components import style  # noqa: E402
+from app.views import ask, compare, data, impact, label, narratives, news, overview, pipeline  # noqa: E402
+from app.views.context import Context  # noqa: E402
 from src.database import repository as repo  # noqa: E402
-from src.database.models import db_path, get_connection  # noqa: E402
+from src.database.models import db_path, get_connection, init_db  # noqa: E402
 
-st.set_page_config(page_title="StockSage AI", page_icon="📈", layout="wide")
+st.set_page_config(page_title="StockSage", layout="wide", initial_sidebar_state="expanded")
+style.apply()
 
 
-# ---------------------------------------------------------------- data
-@st.cache_data(ttl=300, show_spinner="Loading data…")
+@st.cache_data(ttl=300, show_spinner=False)
 def load_all():
     conn = get_connection()
+    init_db(conn)  # adds any new tables to an older database
     companies = repo.load_companies(conn)
     articles = repo.load_articles_with_sentiment(conn)
     prices = {t: repo.load_prices(conn, t) for t in companies["ticker"]}
+    runs = repo.load_runs(conn, limit=1)
     conn.close()
-    # show times in IST
     articles["published_ist"] = (articles["published_at"] + pd.Timedelta(hours=5, minutes=30)).dt.tz_localize(None)
-    return companies, articles, prices
+    last_run = runs.iloc[0].to_dict() if len(runs) else None
+    return companies, articles, prices, last_run
 
 
-if not db_path().exists():
-    st.error("No database yet. Run the pipeline first:\n\n"
-             "`.venv\\Scripts\\python.exe -m src.pipeline`")
-    st.stop()
+VIEWS = {"Overview": overview, "News": news, "Narratives": narratives, "Impact": impact, "Ask": ask,
+         "Compare": compare, "Label": label, "Pipeline": pipeline, "Data": data}
 
-companies, articles, prices = load_all()
-if articles.empty:
-    st.warning("The database has no articles. Run `python -m src.pipeline`.")
-    st.stop()
+db_exists = db_path().exists()
+if db_exists:
+    companies, articles, prices, last_run = load_all()
+else:
+    companies, articles, prices, last_run = pd.DataFrame(), pd.DataFrame(), {}, None
+empty = articles.empty
+
+
+def company_label(cid: str) -> str:
+    """'RELIANCE    1,339.70  +0.8%' with the day's change coloured."""
+    row = companies.set_index("company_id").loc[cid]
+    p = prices.get(row["ticker"], pd.DataFrame())
+    short = row["ticker"].split(".")[0]
+    if len(p) >= 2:
+        last, prev = p["close"].iloc[-1], p["close"].iloc[-2]
+        chg = last / prev - 1
+        colour = "green" if chg > 0 else "red" if chg < 0 else "gray"
+        return f"{short:<10}{last:>10,.2f}  :{colour}[{chg:+.1%}]"
+    return f"{short:<10}{'—':>10}"
 
 
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
-    st.title("📈 StockSage AI")
-    st.caption("Financial news intelligence · MVP")
+    st.markdown('<div class="brand"><span class="brand-name">Stock<b>Sage</b></span>'
+                '<span class="brand-sub">NSE news intelligence</span></div>', unsafe_allow_html=True)
 
-    names = companies.set_index("company_id")["company_name"].to_dict()
-    company_id = st.selectbox("Company", list(names), format_func=names.get)
+    st.markdown('<div class="side-label">View</div>', unsafe_allow_html=True)
+    with st.container(key="nav"):
+        default_view = "Pipeline" if empty else "Overview"
+        view = st.radio("View", list(VIEWS), index=list(VIEWS).index(default_view), label_visibility="collapsed")
 
-    newest = articles["market_date"].max().date()
-    oldest = articles["market_date"].min().date()
-    default_start = max(oldest, newest - timedelta(days=365))
-    picked = st.date_input("News date range", value=(default_start, newest),
-                           min_value=oldest, max_value=newest)
-    start, end = (picked if isinstance(picked, tuple) and len(picked) == 2 else (default_start, newest))
+    company_id, start, end = None, None, None
+    hide_dups, hide_noise = True, True
 
-    hide_dups = st.toggle("Hide repeated stories", value=True,
-                          help="Near-duplicates: the same story reported by several outlets.")
-    hide_noise = st.toggle("Hide price pages", value=True,
-                           help="Headlines like 'TCS Share Price - Live NSE' that aren't news.")
+    if not empty and view in ("Overview", "News", "Narratives"):
+        st.markdown('<div class="side-label">Company · last close · day</div>', unsafe_allow_html=True)
+        with st.container(key="company_nav"):
+            company_id = st.radio("Company", companies["company_id"].tolist(), format_func=company_label,
+                                  label_visibility="collapsed")
 
-    st.divider()
-    if st.button("Reload data", width="stretch"):
-        st.cache_data.clear()
-        st.rerun()
-    st.caption("Sentiment describes the tone of the news. It is **not** a price prediction "
-               "or investment advice.")
+    if not empty and view in ("Overview", "News", "Narratives", "Compare"):
+        st.markdown('<div class="side-label">Filters</div>', unsafe_allow_html=True)
+        newest = articles["market_date"].max().date()
+        oldest = articles["market_date"].min().date()
+        default_start = max(oldest, newest - timedelta(days=365))
+        picked = st.date_input("News dates", value=(default_start, newest), min_value=oldest, max_value=newest,
+                               format="DD/MM/YYYY")
+        start, end = picked if isinstance(picked, tuple) and len(picked) == 2 else (default_start, newest)
+        hide_dups = st.toggle("Hide repeated stories", value=True)
+        hide_noise = st.toggle("Hide price pages", value=True)
 
-
-def apply_filters(df: pd.DataFrame) -> pd.DataFrame:
-    m = (df["market_date"].dt.date >= start) & (df["market_date"].dt.date <= end)
-    if hide_dups:
-        m &= df["duplicate_of"].isna()
-    if hide_noise:
-        m &= df["is_noise"] == 0
-    return df[m]
-
-
-all_filtered = apply_filters(articles)
-news = all_filtered[all_filtered["company_id"] == company_id]
-company = companies.set_index("company_id").loc[company_id]
-px = prices.get(company["ticker"], pd.DataFrame())
-px_range = px[(px["timestamp"].dt.date >= start) & (px["timestamp"].dt.date <= end)] if not px.empty else px
-
-
-# ---------------------------------------------------------------- header + metrics
-st.title(f"{company['company_name']}")
-st.caption(f"{company['exchange']}: {company['ticker']} · news from {start:%d %b %Y} to {end:%d %b %Y}")
-
-n = len(news)
-share = news["predicted_label"].value_counts(normalize=True) if n else pd.Series(dtype=float)
-c1, c2, c3, c4, c5 = st.columns(5)
-c1.metric("Articles", n)
-c2.metric("Positive", f"{share.get('positive', 0):.0%}")
-c3.metric("Negative", f"{share.get('negative', 0):.0%}")
-c4.metric("Avg net sentiment", f"{news['net_sentiment'].mean():+.2f}" if n else "–",
-          help="Positive probability minus negative probability, averaged. Ranges from −1 to +1.")
-if len(px_range) >= 2:
-    first, last = px_range["close"].iloc[0], px_range["close"].iloc[-1]
-    c5.metric("Last close", f"₹{last:,.2f}", f"{(last / first - 1):+.1%} in range")
-else:
-    c5.metric("Last close", "–")
-
-
-# ---------------------------------------------------------------- tabs
-tab_overview, tab_feed, tab_compare = st.tabs(["📊 Overview", "📰 News feed", "🏢 Compare companies"])
-
-with tab_overview:
-    if n == 0:
-        st.info("No articles for this company in the selected range.")
+    # data status footer
+    if db_exists and last_run:
+        when = last_run["finished_at"] or last_run["started_at"]
+        when_ist = (when + pd.Timedelta(hours=5, minutes=30)).strftime("%d %b %H:%M") if pd.notna(when) else "—"
+        status = f'last run <span>#{last_run["run_id"]} {last_run["status"]}</span><br>at <span>{when_ist} IST</span>'
     else:
-        left, right = st.columns([1, 2])
-        left.plotly_chart(charts.sentiment_distribution(news), width="stretch")
-        right.plotly_chart(charts.sentiment_timeline(news), width="stretch")
+        status = "no pipeline runs recorded yet"
+    n_art = 0 if empty else len(articles)
+    st.markdown(f'<div class="side-foot">{status}<br>articles <span>{n_art:,}</span> · companies '
+                f'<span>{len(companies)}</span><br><br>Sentiment is the tone of news,<br>not a price forecast.</div>',
+                unsafe_allow_html=True)
 
-    if px_range.empty:
-        st.info("No price data for this range. Prices cover the last year; widen or move the date range.")
-    else:
-        st.plotly_chart(charts.price_with_news(px_range, charts.daily_news_summary(news), company["ticker"]),
-                        width="stretch")
-        st.caption("Each dot is a trading day with news. Colour = that day's average net sentiment, "
-                   "size = number of articles. News after 3:30 pm IST is counted for the next trading day. "
-                   "Hover a dot to see the headlines.")
 
-with tab_feed:
-    f1, f2 = st.columns([2, 3])
-    labels = f1.multiselect("Sentiment", ["positive", "neutral", "negative"],
-                            default=["positive", "neutral", "negative"], format_func=str.title)
-    query = f2.text_input("Search headlines", placeholder="e.g. results, CEO, JLR")
-    feed = news[news["predicted_label"].isin(labels)]
-    if query:
-        feed = feed[feed["title"].str.contains(query, case=False, na=False, regex=False)]
+# ---------------------------------------------------------------- dispatch
+if empty and view not in ("Pipeline", "Data", "Label"):
+    style.page_head("No data", "Run the pipeline first")
+    style.note("The database is empty. Open the Pipeline view and run it to collect news and prices.")
+    st.stop()
 
-    st.caption(f"{len(feed)} articles. The three probability columns show *why* FinBERT chose each label.")
-    st.dataframe(
-        feed[["published_ist", "predicted_label", "title", "positive_score", "negative_score",
-              "neutral_score", "source", "entities", "url"]],
-        width="stretch", hide_index=True, height=560,
-        column_config={
-            "published_ist": st.column_config.DatetimeColumn("Published (IST)", format="DD MMM YYYY, HH:mm"),
-            "predicted_label": st.column_config.TextColumn("Sentiment"),
-            "title": st.column_config.TextColumn("Headline", width="large"),
-            "positive_score": st.column_config.ProgressColumn("Positive", min_value=0, max_value=1, format="%.2f"),
-            "negative_score": st.column_config.ProgressColumn("Negative", min_value=0, max_value=1, format="%.2f"),
-            "neutral_score": st.column_config.ProgressColumn("Neutral", min_value=0, max_value=1, format="%.2f"),
-            "source": "Source",
-            "entities": st.column_config.TextColumn("Entities", width="medium"),
-            "url": st.column_config.LinkColumn("Link", display_text="open"),
-        })
-
-with tab_compare:
-    rows = []
-    for cid, g in all_filtered.groupby("company_id"):
-        t = companies.set_index("company_id").loc[cid, "ticker"]
-        p = prices.get(t, pd.DataFrame())
-        p = p[(p["timestamp"].dt.date >= start) & (p["timestamp"].dt.date <= end)] if not p.empty else p
-        change = (p["close"].iloc[-1] / p["close"].iloc[0] - 1) if len(p) >= 2 else None
-        vc = g["predicted_label"].value_counts(normalize=True)
-        rows.append({"Company": names[cid], "Articles": len(g),
-                     "Positive %": vc.get("positive", 0), "Negative %": vc.get("negative", 0),
-                     "Avg net sentiment": g["net_sentiment"].mean(), "Price change": change})
-    summary = pd.DataFrame(rows)
-    if summary.empty:
-        st.info("No articles in the selected range.")
-    else:
-        st.plotly_chart(charts.compare_companies(summary), width="stretch")
-        st.dataframe(summary.sort_values("Avg net sentiment", ascending=False), hide_index=True, width="stretch",
-                     column_config={
-                         "Positive %": st.column_config.NumberColumn(format="percent"),
-                         "Negative %": st.column_config.NumberColumn(format="percent"),
-                         "Avg net sentiment": st.column_config.NumberColumn(format="%+.2f"),
-                         "Price change": st.column_config.NumberColumn(format="percent"),
-                     })
-        st.caption("Comparing sentiment with price change over the same range is descriptive only. "
-                   "Testing whether news actually moves prices is the market-impact module (later phase).")
+ctx = Context(companies=companies, articles=articles, prices=prices, company_id=company_id,
+              start=start, end=end, hide_dups=hide_dups, hide_noise=hide_noise, reload=load_all.clear)
+VIEWS[view].render(ctx)
