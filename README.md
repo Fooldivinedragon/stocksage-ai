@@ -64,6 +64,15 @@ Pipeline (run, backfill, retrain, live log) · Data (inventory + per-article pro
 - `reports/evaluation/market_impact.json`: event study, CAR by event type, correlations, prediction vs baselines
 - `results/`: proof-of-concept tests (FinBERT 92.7% vs VADER 55.3% on Financial PhraseBank)
 
+## Team
+
+| Member | GitHub | Role |
+|---|---|---|
+| Akshat Sharma | [@Fooldivinedragon](https://github.com/Fooldivinedragon) | Data engineering, pipeline and dashboard |
+| [Member 2] | | Core NLP: sentiment, entities, event classification |
+| [Member 3] | [@Ansh683](https://github.com/Ansh683) | Advanced NLP: novelty, narratives, summaries |
+| [Member 4] | | RAG chatbot and market impact analysis |
+
 ## Team workflow
 
 1. Everyone labels in the **Label** view under their own name (same headlines first → agreement/kappa).
